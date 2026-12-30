@@ -342,7 +342,7 @@ function ask(opts){
 function defaultState(){
   return {version:12,seasons:[thisYear()],currentSeason:thisYear(),viewSeason:thisYear(),
     movies:DEFAULT_MOVIES.map(function(m){return {title:m[0],year:m[1],genre:m[2],custom:false};}),
-    ratings:[],reviewer:"",migrationChecked:false};
+    ratings:[],reviewer:"",migrationChecked:false,bingoMarks:{}};
 }
 var S;
 function load(){
@@ -352,6 +352,7 @@ function load(){
   if(S.seasons.indexOf(S.currentSeason)<0)S.currentSeason=S.seasons[S.seasons.length-1];
   if(S.viewSeason!==ALL&&S.seasons.indexOf(S.viewSeason)<0)S.viewSeason=S.currentSeason;
   if(!Array.isArray(S.movies))S.movies=defaultState().movies;
+  if(!S.bingoMarks||typeof S.bingoMarks!=="object")S.bingoMarks={};
   // Add any built-in catalog movies this saved data doesn't have yet (new versions ship more movies)
   var added=0;
   DEFAULT_MOVIES.forEach(function(m){var f=findMovie(m[0]);if(!f){S.movies.push({title:m[0],year:m[1],genre:m[2],custom:false});added++;}else{if(!f.year){f.year=m[1];added++;}if(!f.genre){f.genre=m[2];added++;}}});
@@ -485,6 +486,10 @@ function importData(obj,fallbackSeason){
   if(obj&&obj.version===12&&Array.isArray(obj.ratings)){ // full v12 backup
     (obj.seasons||[]).forEach(function(s){if(S.seasons.indexOf(s)<0){S.seasons.push(s);res.seasons++;}});
   }
+  if(obj&&obj.bingoMarks&&typeof obj.bingoMarks==="object"){
+    Object.keys(obj.bingoMarks).forEach(function(k){var m=obj.bingoMarks[k];if(!m||!Array.isArray(m.seen))return;
+      var cur=S.bingoMarks[k]||{name:m.name||k,seen:[]};m.seen.forEach(function(t){if(typeof t==="string"&&cur.seen.indexOf(t)<0)cur.seen.push(t);});S.bingoMarks[k]=cur;});
+  }
   var out={ratings:[],movies:[]};findRatingArrays(obj,0,out);
   out.movies.forEach(function(arr){arr.forEach(function(m){
     var t=m.title||m.name;if(t&&!findMovie(t)){S.movies.push({title:String(t).trim(),year:m.year||"",genre:m.genre||"",custom:true});res.movies++;}
@@ -607,12 +612,12 @@ function renderDb(){
       "<div class='row'><button class='sm' data-rate='"+esc(m.title)+"'>⭐ Rate</button>"+(m.custom?"<button class='sm danger' data-mdel='"+esc(m.title)+"'>✕</button>":"")+"</div></div>";
   }).join("")||"<div class='empty'>No movies found.</div>";
 }
-function renderAll(){renderSeasonSel();renderRate();renderAvg();renderAll_();renderDb();}
+function renderAll(){renderSeasonSel();renderRate();renderAvg();renderAll_();renderDb();renderBingo();}
 
 /* ---------- tabs ---------- */
 function showTab(name){
   document.querySelectorAll(".tab").forEach(function(t){t.classList.toggle("on",t.dataset.tab===name);});
-  ["rate","avg","all","db"].forEach(function(n){$("tab-"+n).classList.toggle("hidden",n!==name);});
+  ["rate","avg","all","db","bingo"].forEach(function(n){$("tab-"+n).classList.toggle("hidden",n!==name);});
   window.scrollTo(0,0);
 }
 document.querySelectorAll(".tab").forEach(function(t){t.onclick=function(){showTab(t.dataset.tab);};});
@@ -701,8 +706,131 @@ function promptNewSeason(){
 }
 $("newSeasonBtn").onclick=promptNewSeason;
 
+
+/* ---------- 2026 Movie Bingo ---------- */
+// Card order exactly as the club's "2026 MOVIE BINGO" card; index 12 is the free space.
+var BINGO_TITLE="2026 Movie Bingo";
+var BINGO=[
+  ["Michael","Michael"],["Dune: Part Three","Dune: Part Three"],["Coyote vs. Acme","Coyote vs. Acme"],["PAW Patrol: The Dino Movie","PAW Patrol: The Dino Movie"],["Toy Story 5","Toy Story 5"],
+  ["The Cat in the Hat","The Cat in the Hat"],["Backrooms","Backrooms"],["Disclosure Day","Disclosure Day"],["The Sheep Detectives","The Sheep Detectives"],["The Hunger Games: Sunrise on the Reaping","The Hunger Games: Sunrise on the Reaping"],
+  ["Hexed","Hexed"],["The Super Mario Galaxy Movie","The Super Mario Galaxy Movie"],null,["GOAT","GOAT"],["Project Hail Mary","Project Hail Mary"],
+  ["Avengers: Doomsday","Avengers: Doomsday"],["Moana","Moana (Live Action)"],["The Odyssey","The Odyssey"],["The Devil Wears Prada 2","The Devil Wears Prada 2"],["Heart of the Beast","Heart of the Beast"],
+  ["Spider-Man: Brand New Day","Spider-Man: Brand New Day"],["Star Wars: The Mandalorian & Grogu","Star Wars: The Mandalorian & Grogu"],["Minions & Monsters","Minions & Monsters"],["Hoppers","Hoppers"],["Masters of the Universe","Masters of the Universe"]
+];
+var BINGO_LINES=(function(){var L=[],r,c;for(r=0;r<5;r++){L.push([0,1,2,3,4].map(function(c){return r*5+c;}));}
+  for(c=0;c<5;c++){L.push([0,1,2,3,4].map(function(r){return r*5+c;}));}
+  L.push([0,6,12,18,24]);L.push([4,8,12,16,20]);return L;})();
+var CLUB="__club__";
+var bingoView=null,bingoViewPicked=false; // reviewer key, or CLUB
+function pkey(name){return String(name||"").trim().toLowerCase();}
+function bingoIndexFor(title){
+  var n=norm(title);
+  for(var i=0;i<BINGO.length;i++){if(BINGO[i]&&(norm(BINGO[i][1])===n))return i;}
+  return -1;
+}
+function bingoIndexLoose(title){ // for pasted text: also accept the card's short label (e.g. "Moana")
+  var i=bingoIndexFor(title);if(i>=0)return i;var n=norm(title);
+  for(var k=0;k<BINGO.length;k++){if(BINGO[k]&&norm(BINGO[k][0])===n)return k;}
+  return -1;
+}
+function bingoPlayers(){
+  var map={};
+  S.ratings.forEach(function(r){if(bingoIndexFor(r.title)>=0){var k=pkey(r.reviewer);if(k&&!map[k])map[k]=r.reviewer;}});
+  Object.keys(S.bingoMarks).forEach(function(k){var m=S.bingoMarks[k];if(m&&m.seen&&m.seen.length&&!map[k])map[k]=m.name||k;});
+  if(S.reviewer){var me=pkey(S.reviewer);if(!map[me])map[me]=S.reviewer;}
+  return Object.keys(map).sort().map(function(k){return {key:k,name:map[k]};});
+}
+function seenSet(key){ // index -> "rated" | "marked"
+  var s={};
+  S.ratings.forEach(function(r){if(pkey(r.reviewer)===key){var i=bingoIndexFor(r.title);if(i>=0)s[i]="rated";}});
+  var m=S.bingoMarks[key];if(m&&m.seen)m.seen.forEach(function(t){var i=bingoIndexFor(t);if(i>=0&&!s[i])s[i]="marked";});
+  s[12]="free";return s;
+}
+function bingoLinesDone(s){return BINGO_LINES.filter(function(L){return L.every(function(i){return !!s[i];});});}
+function renderBingo(){
+  var players=bingoPlayers();
+  var me=S.reviewer?pkey(S.reviewer):null;
+  if(!bingoViewPicked||bingoView===null||(bingoView!==CLUB&&!players.some(function(p){return p.key===bingoView;})))bingoView=me||CLUB;
+  $("bingoWho").innerHTML=players.map(function(p){return "<option value='"+esc(p.key)+"'>"+(p.key===me?"🙋 Me ("+esc(p.name)+")":"👤 "+esc(p.name))+"</option>";}).join("")+"<option value='"+CLUB+"'>👥 Whole club</option>";
+  $("bingoWho").value=bingoView;
+  var club=bingoView===CLUB, cells=$("bingoGrid"), html="", s=null, who={}, done=[];
+  if(club){
+    players.forEach(function(p){var ss=seenSet(p.key);Object.keys(ss).forEach(function(i){if(i!=="12"){(who[i]=who[i]||[]).push(p.name);}});});
+  }else{s=seenSet(bingoView);done=bingoLinesDone(s);}
+  var win={};done.forEach(function(L){L.forEach(function(i){win[i]=1;});});
+  for(var i=0;i<25;i++){
+    if(!BINGO[i]){html+="<button class='bcell free"+(win[i]?" win":"")+"' data-b='12' disabled><span>⭐</span><span>Free Space</span></button>";continue;}
+    var label=BINGO[i][0],lc=label.length>26?" long":"";
+    if(club){
+      var w=who[i]||[];
+      html+="<button class='bcell"+lc+(w.length?" seen":"")+"' data-b='"+i+"'><span>"+esc(label)+"</span>"+(w.length?"<span class='bwho'>"+w.map(function(n){return esc(initials(n));}).join(" ")+"</span>":"")+"</button>";
+    }else{
+      var st=s[i];
+      html+="<button class='bcell"+lc+(st?" seen":"")+(win[i]?" win":"")+"' data-b='"+i+"'><span>"+esc(label)+"</span>"+(st?"<span class='bmark'>"+(st==="rated"?"⭐ rated":"✓ seen")+"</span>":"")+"</button>";
+    }
+  }
+  cells.innerHTML=html;
+  var cnt=0;
+  if(club){
+    cnt=Object.keys(who).length;
+    $("bingoStatus").innerHTML="The club has seen <b>"+cnt+"</b> of 24. Initials show who has seen each one.";
+  }else{
+    cnt=Object.keys(s).filter(function(k){return k!=="12";}).length;
+    var name=(players.filter(function(p){return p.key===bingoView;})[0]||{}).name||"";
+    $("bingoStatus").innerHTML=(done.length?"<span class='bingo-yay'>🎉 BINGO"+(done.length>1?" ×"+done.length:"")+"!</span> ":"")+esc(name)+" has seen <b>"+cnt+"</b> of 24."+(bingoView===me?" Tap a square to mark it seen. Rated movies are marked automatically.":"");
+  }
+  $("bingoShare").classList.toggle("hidden",club);
+  $("bingoNoName").classList.toggle("hidden",!!me);
+}
+function initials(n){n=String(n).trim();if(n.length<=4)return n;var p=n.split(/\s+/);return (p.length>1?p[0][0]+p[p.length-1][0]:n.slice(0,2)).toUpperCase();}
+function bingoText(key){
+  var s=seenSet(key),name=(bingoPlayers().filter(function(p){return p.key===key;})[0]||{}).name||key;
+  var seen=Object.keys(s).filter(function(k){return k!=="12";}).map(Number).sort(function(a,b){return a-b;}).map(function(i){return BINGO[i][0];});
+  var done=bingoLinesDone(s).length;
+  return ["🎯 MOVIE BINGO 2026","Player: "+name,"Seen ("+seen.length+"/24): "+seen.join(" | "),done?"BINGO lines: "+done:"","— Movie Rating App"].filter(Boolean).join("\n");
+}
+function parseBingo(text){
+  if(!/movie bingo/i.test(text))return [];
+  var out=[],cur=null;
+  String(text).replace(/\r/g,"").split("\n").forEach(function(raw){
+    var line=raw.replace(/\*\*/g,"").trim(),m;
+    if(/movie bingo/i.test(line)){cur={player:"",seen:[]};out.push(cur);return;}
+    if(!cur)return;
+    if((m=line.match(/^player\s*[:=\-–]\s*(.+)$/i))){cur.player=m[1].trim().slice(0,30);return;}
+    if((m=line.match(/^seen[^:]*:\s*(.*)$/i))){m[1].split(/\s*[|;]\s*/).forEach(function(t){var i=bingoIndexLoose(t);if(i>=0&&cur.seen.indexOf(i)<0)cur.seen.push(i);});}
+  });
+  return out.filter(function(b){return b.player&&b.seen.length;});
+}
+function applyBingo(b){
+  var k=pkey(b.player);var m=S.bingoMarks[k]||{name:b.player,seen:[]};
+  b.seen.forEach(function(i){var t=BINGO[i][1];if(m.seen.indexOf(t)<0)m.seen.push(t);});
+  m.name=m.name||b.player;S.bingoMarks[k]=m;
+}
+$("bingoWho").onchange=function(){bingoView=this.value;bingoViewPicked=true;renderBingo();};
+$("bingoGrid").onclick=function(e){
+  var b=e.target.closest("button[data-b]");if(!b||b.disabled)return;
+  var i=Number(b.dataset.b);if(!BINGO[i])return;
+  if(bingoView===CLUB){var w=[];bingoPlayers().forEach(function(p){if(seenSet(p.key)[i])w.push(p.name);});toast(BINGO[i][0]+": "+(w.length?w.join(", "):"nobody yet"));return;}
+  var me=S.reviewer?pkey(S.reviewer):null;
+  if(!me){toast("Enter your name on tab 1 first");return;}
+  if(bingoView!==me){toast("You can only mark your own card");return;}
+  var s=seenSet(me);
+  if(s[i]==="rated"){toast("You rated this one, so it stays marked");return;}
+  var m=S.bingoMarks[me]||{name:S.reviewer,seen:[]};var t=BINGO[i][1],at=m.seen.indexOf(t);
+  if(at>=0)m.seen.splice(at,1);else m.seen.push(t);
+  S.bingoMarks[me]=m;save();
+  var before=bingoLinesDone(s).length;renderBingo();
+  var after=bingoLinesDone(seenSet(me)).length;
+  if(after>before)toast("🎉 BINGO!");
+};
+$("bingoShareBtnNative").onclick=function(){
+  var key=bingoView;if(key===CLUB)return;var txt=bingoText(key);
+  if(navigator.share){navigator.share({title:"My Movie Bingo",text:txt}).catch(function(){});}else copyText(txt);
+};
+$("bingoCopy").onclick=function(){if(bingoView!==CLUB)copyText(bingoText(bingoView));};
+
 /* ---------- paste modal ---------- */
-var parsed=[];
+var parsed=[],parsedBingo=[];
 function openPaste(){$("pasteText").value="";$("pastePreview").innerHTML="";$("pasteImport").classList.add("hidden");renderSeasonSel();$("pasteModal").classList.remove("hidden");$("pasteText").focus();}
 $("pasteBtn").onclick=openPaste;
 $("pasteCancel").onclick=function(){$("pasteModal").classList.add("hidden");};
@@ -711,7 +839,9 @@ $("pasteParse").onclick=function(){
   // A pasted JSON backup also works here
   var t=txt.trim();
   if(t[0]==="{"||t[0]==="["){try{var obj=JSON.parse(t);var res=importData(obj,$("pasteSeason").value);save();renderAll();$("pasteModal").classList.add("hidden");toast("Imported "+res.ratings+" rating(s), updated "+res.updated);return;}catch(e){}}
-  parsed=parsePaste(txt);
+  parsed=parsePaste(txt);parsedBingo=parseBingo(txt);
+  var bingoHtml=parsedBingo.map(function(b){return "<div class='note'>🎯 <b>Bingo card for "+esc(b.player)+"</b>: "+b.seen.length+" of 24 seen<br><span class='mut'>"+esc(b.seen.map(function(i){return BINGO[i][0];}).join(", "))+"</span></div>";}).join("");
+  if(!parsed.length&&parsedBingo.length){$("pastePreview").innerHTML=bingoHtml;$("pasteImport").textContent="Import bingo card"+(parsedBingo.length>1?"s":"");$("pasteImport").classList.remove("hidden");return;}
   if(!parsed.length){$("pastePreview").innerHTML="<div class='note bad'>Couldn't find a rating. Make sure the text has a line like <b>Movie: Title</b> and score lines like <b>Story: 8/10</b>.</div>";$("pasteImport").classList.add("hidden");return;}
   var anyValid=false;
   $("pastePreview").innerHTML=parsed.map(function(p,i){
@@ -726,7 +856,8 @@ $("pasteParse").onclick=function(){
   var target=$("pasteSeason").value;
   var hasOwnSeason=parsed.some(function(p){return p.season&&p.season!==target;});
   if(hasOwnSeason)$("pastePreview").innerHTML+="<div class='mut'>All ratings will be added to season <b>"+esc(target)+"</b> (change it above).</div>";
-  $("pasteImport").textContent="Import "+parsed.filter(function(p){return p.title&&Object.keys(p.scores).length;}).length+" rating(s)";
+  $("pastePreview").innerHTML+=bingoHtml;
+  $("pasteImport").textContent="Import "+parsed.filter(function(p){return p.title&&Object.keys(p.scores).length;}).length+" rating(s)"+(parsedBingo.length?" + bingo":"");
   $("pasteImport").classList.toggle("hidden",!anyValid);
 };
 $("pasteImport").onclick=function(){
@@ -737,8 +868,10 @@ $("pasteImport").onclick=function(){
     var r={id:uid(),title:ensureMovie(p.title),reviewer:p.reviewer||"Friend",scores:scores,comment:p.comment||"",season:season,date:new Date().toISOString(),source:"paste"};
     if(upsertRating(r)==="updated")updated++;else added++;
   });
+  parsedBingo.forEach(applyBingo);
   save();renderAll();$("pasteModal").classList.add("hidden");
-  toast("Imported "+added+" rating(s)"+(updated?", updated "+updated:""));showTab("avg");
+  if(!added&&!updated&&parsedBingo.length){toast("Imported bingo card for "+parsedBingo.map(function(b){return b.player;}).join(", "));bingoView=CLUB;bingoViewPicked=true;renderBingo();showTab("bingo");return;}
+  toast("Imported "+added+" rating(s)"+(updated?", updated "+updated:"")+(parsedBingo.length?" + bingo":""));showTab("avg");
 };
 
 /* ---------- reset modal ---------- */
@@ -750,7 +883,7 @@ function openReset(){
 }
 $("resetBtn").onclick=openReset;
 $("resetClose").onclick=function(){$("resetModal").classList.add("hidden");};
-function backupJSON(){return JSON.stringify({app:"movie_rating_app",version:12,exported:new Date().toISOString(),seasons:S.seasons,currentSeason:S.currentSeason,movies:S.movies,ratings:S.ratings},null,2);}
+function backupJSON(){return JSON.stringify({app:"movie_rating_app",version:12,exported:new Date().toISOString(),seasons:S.seasons,currentSeason:S.currentSeason,movies:S.movies,ratings:S.ratings,bingoMarks:S.bingoMarks},null,2);}
 function backupName(){return "movie_ratings_backup_"+new Date().toISOString().slice(0,10)+".json";}
 $("dlBackup").onclick=function(){
   var data=backupJSON();
@@ -809,5 +942,5 @@ document.querySelectorAll(".modal-bg").forEach(function(bg){bg.addEventListener(
 
 /* ---------- start ---------- */
 load();renderAll();checkLegacy();
-window.__app={parsePaste:parsePaste,importData:importData,state:function(){return S;}};
+window.__app={parsePaste:parsePaste,parseBingo:parseBingo,importData:importData,state:function(){return S;}};
 })();

@@ -60,3 +60,16 @@ pre.share{white-space:pre-wrap;background:var(--card2);border-radius:8px;padding
 textarea.tall{min-height:160px}
 #dlgModal{z-index:70}
 #dlgMsg{font-size:15px;line-height:1.4}
+.grow{flex:1}
+.bgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.bcell{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px;font-size:11px;line-height:1.15;font-weight:600;text-align:center;background:#0f1d3d;border:1px solid #2b4a85;color:#c8f03c;border-radius:8px;overflow:hidden;overflow-wrap:break-word;word-break:normal;hyphens:auto}
+.bcell.seen{background:#3b1530;border-color:#ff3b8b;color:#ff8fbf}
+.bcell.win{background:#5a1340;border-color:#ffd23f;box-shadow:0 0 0 2px #ffd23f inset}
+.bcell.free{background:#1f3a12;border-color:#c8f03c;color:#c8f03c}
+.bcell:disabled{opacity:1;cursor:default}
+.bmark,.bwho{font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.35);border-radius:6px;padding:1px 4px}
+.bingo-yay{color:#ffd23f;font-weight:800;font-size:16px}
+@media(min-width:600px){.bcell{font-size:13px}.bmark,.bwho{font-size:11px}}
+.bcell.long{font-size:9.5px}
+@media(max-width:560px){.tab{font-size:14px;padding:7px 4px}}
+@media(min-width:600px){.bcell.long{font-size:11.5px}}

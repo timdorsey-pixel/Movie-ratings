@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Movie Rating App v15</title>
+<title>Movie Rating App v16</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header>
   <div class="hrow">
-    <div class="brand">🎬 Movie Ratings <small>v15</small></div>
+    <div class="brand">🎬 Movie Ratings <small>v16</small></div>
     <div class="season">
       <select id="seasonSel" title="Season"></select>
       <button class="sm" id="newSeasonBtn" title="Start a new season">+ Season</button>
@@ -20,8 +20,9 @@
   <div class="tabs">
     <button class="tab on" data-tab="rate">1. Rate</button>
     <button class="tab" data-tab="avg">2. Averages</button>
-    <button class="tab" data-tab="all">3. All Ratings</button>
-    <button class="tab" data-tab="db">4. Movie DB</button>
+    <button class="tab" data-tab="all">3. Ratings</button>
+    <button class="tab" data-tab="db">4. Movies</button>
+    <button class="tab" data-tab="bingo">5. 🎯 Bingo</button>
   </div>
 </header>
 
@@ -82,6 +83,20 @@
       <h2>All Ratings <span class="mut" id="allSeason"></span></h2>
       <input type="search" id="allSearch" placeholder="🔍 Filter by movie or reviewer…">
       <div id="allList" class="mt8"></div>
+    </div>
+  </section>
+
+
+  <!-- 5. BINGO -->
+  <section id="tab-bingo" class="hidden">
+    <div class="card">
+      <h2>🎯 2026 Movie Bingo</h2>
+      <div class="row"><select id="bingoWho" class="grow"></select></div>
+      <div class="note hidden" id="bingoNoName">Enter your name or initials on tab 1 to mark your own card.</div>
+      <div class="mut mt8" id="bingoStatus"></div>
+      <div class="bgrid mt8" id="bingoGrid"></div>
+      <div class="row mt10" id="bingoShare"><button class="pri" id="bingoShareBtnNative">📤 Share My Card</button><button id="bingoCopy">📄 Copy Text</button></div>
+      <div class="mut mt8">Friends can paste a shared card into 📋 Paste Friend's Rating to add it to the Whole club view.</div>
     </div>
   </section>
 
