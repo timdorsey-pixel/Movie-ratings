@@ -281,7 +281,31 @@ var DEFAULT_MOVIES = [
   ["The Grand Budapest Hotel", 2014, "Comedy"],
   ["Little Miss Sunshine", 2006, "Comedy"],
   ["The Holdovers", 2023, "Comedy"],
-  ["Green Book", 2018, "Drama"]
+  ["Green Book", 2018, "Drama"],
+  ["Michael", 2026, "Drama"],
+  ["Dune: Part Three", 2026, "Sci-Fi"],
+  ["Coyote vs. Acme", 2026, "Comedy"],
+  ["PAW Patrol: The Dino Movie", 2026, "Animation"],
+  ["Toy Story 5", 2026, "Animation"],
+  ["The Cat in the Hat", 2026, "Animation"],
+  ["Backrooms", 2026, "Horror"],
+  ["Disclosure Day", 2026, "Sci-Fi"],
+  ["The Sheep Detectives", 2026, "Comedy"],
+  ["The Hunger Games: Sunrise on the Reaping", 2026, "Sci-Fi"],
+  ["Hexed", 2026, "Animation"],
+  ["The Super Mario Galaxy Movie", 2026, "Animation"],
+  ["GOAT", 2026, "Animation"],
+  ["Project Hail Mary", 2026, "Sci-Fi"],
+  ["Avengers: Doomsday", 2026, "Action"],
+  ["Moana (Live Action)", 2026, "Family"],
+  ["The Odyssey", 2026, "Adventure"],
+  ["The Devil Wears Prada 2", 2026, "Comedy"],
+  ["Heart of the Beast", 2026, "Drama"],
+  ["Spider-Man: Brand New Day", 2026, "Action"],
+  ["Star Wars: The Mandalorian & Grogu", 2026, "Sci-Fi"],
+  ["Minions & Monsters", 2026, "Animation"],
+  ["Hoppers", 2026, "Animation"],
+  ["Masters of the Universe", 2026, "Action"]
 ];
 
 /* ---------- helpers ---------- */
