@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movie Rating App v14</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">🎬 Movie Ratings <small>v14</small></div>
+    <div class="season">
+      <select id="seasonSel" title="Season"></select>
+      <button class="sm" id="newSeasonBtn" title="Start a new season">+ Season</button>
+    </div>
+    <button class="sm" id="pasteBtn">📋 Paste Friend's Rating</button>
+    <button class="sm warn" id="resetBtn">🗑️ Reset Season</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-tab="rate">1. Rate</button>
+    <button class="tab" data-tab="avg">2. Averages</button>
+    <button class="tab" data-tab="all">3. All Ratings</button>
+    <button class="tab" data-tab="db">4. Movie DB</button>
+  </div>
+</header>
+
+<main>
+  <div id="migrateBanner" class="note hidden"></div>
+
+  <!-- 1. RATE -->
+  <section id="tab-rate">
+    <div class="card">
+      <h2>Rate a Movie</h2>
+      <div class="mut" id="rateSeasonNote"></div>
+      <div class="grid2">
+        <div><label for="rReviewer">Your name / initials</label><input type="text" id="rReviewer" maxlength="30" placeholder="e.g. TD"></div>
+        <div><label for="rTitle">Movie</label><input type="text" id="rTitle" list="movieList" placeholder="Start typing a title…"><datalist id="movieList"></datalist><div class="mut mt6">Not in the list? Type the full title. It's added to the Movie DB when you submit.</div></div>
+      </div>
+      <div id="sliders"></div>
+      <label for="rComment">Comments (optional)</label>
+      <textarea id="rComment" maxlength="1000" placeholder="What did you think?"></textarea>
+      <div class="row end mt10"><button id="clearForm">Clear</button><button class="pri" id="submitRating">⭐ Submit Rating</button></div>
+    </div>
+    <div class="card hidden" id="shareCard">
+      <h3>✅ Saved! Share it with friends</h3>
+      <div class="mut">Friends can paste this text into their app with 📋 Paste Friend's Rating.</div>
+      <pre class="share" id="shareText"></pre>
+      <div class="row"><button class="pri" id="copyShare">📄 Copy Text</button><button id="nativeShare">📤 Share…</button><button id="emailShare">✉️ Email</button></div>
+    </div>
+  </section>
+
+  <!-- 2. AVERAGES -->
+  <section id="tab-avg" class="hidden">
+    <div class="card">
+      <h2>🏆 Top 5 Group Leaderboard <span class="mut" id="lbSeason"></span></h2>
+      <div id="leaderboard"></div>
+    </div>
+    <div class="card">
+      <div class="ctrls">
+        <input type="search" id="aSearch" class="full" placeholder="🔍 Search movies…">
+        <select id="aSort">
+          <option value="high">Highest score</option>
+          <option value="low">Lowest score</option>
+          <option value="count">Most ratings</option>
+          <option value="az">Title A–Z</option>
+        </select>
+        <select id="aMin" title="Minimum ratings">
+          <option value="1">Any (1+)</option>
+          <option value="2">2+ Ratings</option>
+          <option value="3">3+ Ratings</option>
+          <option value="5">5+ Ratings</option>
+        </select>
+      </div>
+    </div>
+    <div id="movieCards"></div>
+  </section>
+
+  <!-- 3. ALL RATINGS -->
+  <section id="tab-all" class="hidden">
+    <div class="card">
+      <h2>All Ratings <span class="mut" id="allSeason"></span></h2>
+      <input type="search" id="allSearch" placeholder="🔍 Filter by movie or reviewer…">
+      <div id="allList" class="mt8"></div>
+    </div>
+  </section>
+
+  <!-- 4. MOVIE DB -->
+  <section id="tab-db" class="hidden">
+    <div class="card">
+      <h2>Add a Movie</h2>
+      <div class="grid2">
+        <div><label for="dbTitle">Title</label><input type="text" id="dbTitle" maxlength="120"></div>
+        <div class="grid2">
+          <div><label for="dbYear">Year</label><input type="number" id="dbYear" min="1890" max="2100"></div>
+          <div><label for="dbGenre">Genre</label><input type="text" id="dbGenre" maxlength="40"></div>
+        </div>
+      </div>
+      <div class="row end mt10"><button class="pri" id="dbAdd">➕ Add Movie</button></div>
+    </div>
+    <div class="card">
+      <h2>Movie DB <span class="mut" id="dbCount"></span></h2>
+      <input type="search" id="dbSearch" placeholder="🔍 Search…">
+      <div id="dbList" class="mt8"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Paste modal -->
+<div class="modal-bg hidden" id="pasteModal">
+  <div class="modal">
+    <h2>📋 Paste Friend's Rating</h2>
+    <div class="mut">Paste one or more ratings shared as text or email. The app reads the movie, reviewer, the five scores and comments.</div>
+    <textarea id="pasteText" class="tall mt8" placeholder="Movie: Inception (2010)&#10;Reviewer: AB&#10;Story: 9/10&#10;Acting: 8/10&#10;…"></textarea>
+    <label for="pasteSeason">Add to season</label>
+    <select id="pasteSeason"></select>
+    <div id="pastePreview"></div>
+    <div class="row end mt10"><button id="pasteCancel">Cancel</button><button id="pasteParse">🔎 Preview</button><button class="pri hidden" id="pasteImport">Import</button></div>
+  </div>
+</div>
+
+<!-- Reset modal -->
+<div class="modal-bg hidden" id="resetModal">
+  <div class="modal">
+    <h2>🗑️ Season &amp; Data</h2>
+    <div class="opt">
+      <h3>💾 Backup first</h3>
+      <div class="mut">Save everything (all seasons, ratings and your Movie DB). <b>Save Backup File</b> lets you keep it in Files, Drive or email. <b>Copy Backup Text</b> copies it so you can paste it into Notes or a message. To restore, choose the file with <b>Restore</b>, or paste the backup text into 📋 Paste Friend's Rating.</div>
+      <div class="row mt6"><button class="pri" id="dlBackup">📤 Save Backup File…</button><button id="copyBackup">📄 Copy Backup Text</button>
+        <button id="restoreBtn">📂 Restore / Import Backup</button><input type="file" id="restoreFile" accept=".json,application/json,text/plain" class="hidden"></div>
+    </div>
+    <div class="opt">
+      <h3>🆕 Start a New Season</h3>
+      <div class="mut">Leaderboard starts fresh. Earlier seasons are kept and you can still view them from the season menu.</div>
+      <div class="row mt6"><button id="resetNewSeason">Start New Season…</button></div>
+    </div>
+    <div class="opt">
+      <h3>🧹 Clear This Season's Ratings</h3>
+      <div class="mut" id="clearSeasonNote"></div>
+      <div class="row mt6"><button class="warn" id="clearSeason">Clear Ratings</button><button class="danger" id="deleteSeason">Delete Season</button></div>
+    </div>
+    <div class="opt">
+      <h3>⚠️ Factory Reset</h3>
+      <div class="mut">Wipes every season, all ratings and your added movies, and brings back the default catalog. Your saved name is kept.</div>
+      <div class="row mt6"><button class="danger" id="factoryReset">Factory Reset</button></div>
+    </div>
+    <div class="row end"><button id="resetClose">Close</button></div>
+  </div>
+</div>
+
+
+<!-- In-page dialog (replaces browser pop-ups) -->
+<div class="modal-bg hidden" id="dlgModal">
+  <div class="modal">
+    <div id="dlgMsg"></div>
+    <input type="text" id="dlgInput" class="hidden mt8" maxlength="30">
+    <div class="row end mt10"><button id="dlgCancel">Cancel</button><button class="pri" id="dlgOk">OK</button></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
